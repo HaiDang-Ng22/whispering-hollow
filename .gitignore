@@ -1,0 +1,31 @@
+# Unity generated data and caches
+WhisperingHollow/[Ll]ibrary/
+WhisperingHollow/[Tt]emp/
+WhisperingHollow/[Oo]bj/
+WhisperingHollow/[Ll]ogs/
+WhisperingHollow/[Uu]ser[Ss]ettings/
+WhisperingHollow/[Mm]emoryCaptures/
+
+# Local IDE files and generated project files
+WhisperingHollow/.vs/
+WhisperingHollow/*.csproj
+WhisperingHollow/*.sln
+WhisperingHollow/*.suo
+WhisperingHollow/*.user
+WhisperingHollow/*.userprefs
+WhisperingHollow/*.pidb
+WhisperingHollow/*.pdb
+WhisperingHollow/*.mdb
+WhisperingHollow/*.opendb
+WhisperingHollow/*.VC.db
+
+# Local builds and logs
+/Builds/
+WhisperingHollow/[Bb]uild/
+WhisperingHollow/[Bb]uilds/
+WhisperingHollow/playtest-build.log
+
+# OS noise
+.DS_Store
+Thumbs.db
+Desktop.ini
