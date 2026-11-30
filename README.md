@@ -29,6 +29,7 @@ Nếu cần dựng lại scene, chọn **Bến Vắng → Build or Reset Playtes
 - `Shift`: chạy
 - `Chuột`: nhìn ngang và dọc
 - `E`: tương tác
+- `E` tại cửa nhà: mở/đóng cửa; `F` hoặc `E` tại công tắc: bật/tắt đèn dầu
 - `Tab`: mở/đóng sổ tay manh mối
 - `Esc`: thả chuột
 - `1 / 2 / 3`: chọn kết thúc ở Bến cuối
@@ -38,7 +39,7 @@ Nếu cần dựng lại scene, chọn **Bến Vắng → Build or Reset Playtes
 
 Trạm liên lạc → tín hiệu radio lúc 23:47 → danh sách chuyến đò số 17 → lời kể của Bà Sáu → xuồng ba lá → Người Đứng Mũi Ghe → lựa chọn tại Bến cuối. Chiếc dép trẻ con là manh mối tùy chọn về mối liên hệ tuổi thơ của Phúc với hành khách số 9.
 
-Khu mở đầu là chòi trực ven kênh với sàn gỗ kê cao, vách ván xẻ, cửa chớp, mái đua và ánh đèn ấm. Bàn trực có radio, sổ ghi mực nước, bản đồ rạch, ca men và bình thủy; góc nghỉ có chiếu đan, giỏ tre. Đây là trạm hư cấu phục vụ gameplay, không phải bản phục dựng một ngôi nhà cụ thể.
+Khu mở đầu là chòi trực ven kênh với sàn gỗ kê cao, vách ván xẻ, cửa chớp, mái đua, cửa gỗ có thể đóng mở và đèn dầu có công tắc. Bàn trực có radio, sổ ghi mực nước, bản đồ rạch, ca men và bình thủy; góc nghỉ có chiếu đan, giỏ tre. Ngoại cảnh có bờ bùn, tràm, lau sậy, mây trôi và mặt kênh gợn phản ánh trăng. Âm thanh đêm, nước, nhiễu radio, cửa và công tắc được tạo trực tiếp trong game, không cần tải thêm audio. Đây là trạm hư cấu phục vụ gameplay, không phải bản phục dựng một ngôi nhà cụ thể.
 
 ## Cập nhật và đẩy code
 

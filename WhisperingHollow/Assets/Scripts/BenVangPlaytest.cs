@@ -17,10 +17,15 @@ public sealed class BenVangPlaytest : MonoBehaviour
     bool radioHeard, manifestFound, baSauHeard, childTokenFound, boatStarted, entitySeen, journal, ended, cursorLocked, ignoreFirstMouseDelta;
     Vector3 playerStart = new Vector3(-1.05f, .15f, .72f);
     Transform boat;
+    readonly List<Light> toggleLights = new List<Light>();
+    AudioSource ambience, effects;
+    AudioClip doorSound, switchSound, staticSound;
+    Transform doorHinge, clouds;
+    bool doorOpen, lightsOn = true;
 
     void Awake()
     {
-        BuildMaterials(); BuildWorld(); BuildPlayer();
+        BuildMaterials(); BuildWorld(); BuildPlayer(); BuildAudio();
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
     }
@@ -28,7 +33,9 @@ public sealed class BenVangPlaytest : MonoBehaviour
     void BuildMaterials()
     {
         wood = Mat("Gỗ ngâm", new Color(.19f,.13f,.09f)); darkWood = Mat("Gỗ đen", new Color(.075f,.065f,.055f));
-        water = Mat("Nước đêm", new Color(.025f,.095f,.115f)); reed = Mat("Lau sậy", new Color(.11f,.19f,.13f));
+        water = Mat("Nước kênh phản ánh trăng", new Color(.045f,.12f,.14f));
+        water.SetFloat("_Metallic",.42f); water.SetFloat("_Glossiness",.88f);
+        reed = Mat("Lau sậy", new Color(.11f,.19f,.13f));
         wall = Mat("Vách gỗ", new Color(.22f,.18f,.13f)); plankLight = Mat("Ván dầu mật ong", new Color(.30f,.205f,.125f));
         zinc = Mat("Tôn cũ", new Color(.19f,.235f,.22f)); zinc.SetFloat("_Metallic",.28f);
         paper = Mat("Giấy ngà", new Color(.65f,.53f,.35f)); enamel = Mat("Men trắng ngà", new Color(.62f,.67f,.61f));
@@ -57,9 +64,12 @@ public sealed class BenVangPlaytest : MonoBehaviour
         RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight=new Color(.035f,.055f,.06f);
         RenderSettings.fog=true; RenderSettings.fogColor=new Color(.018f,.034f,.038f); RenderSettings.fogMode=FogMode.ExponentialSquared; RenderSettings.fogDensity=.026f;
         var sun=new GameObject("Trăng sau mây").AddComponent<Light>();sun.type=LightType.Directional;sun.color=new Color(.34f,.46f,.51f);sun.intensity=.18f;sun.transform.rotation=Quaternion.Euler(34,-28,0);
+        var sky=Shader.Find("Skybox/Procedural"); if(sky!=null){RenderSettings.skybox=new Material(sky);RenderSettings.skybox.SetColor("_SkyTint",new Color(.10f,.15f,.22f));RenderSettings.skybox.SetColor("_GroundColor",new Color(.025f,.04f,.055f));RenderSettings.skybox.SetFloat("_AtmosphereThickness",1.15f);RenderSettings.skybox.SetFloat("_Exposure",.55f);}
+        MakeMoonAndClouds();
         Box("Nền bùn",new Vector3(0,-.65f,13),new Vector3(30,.7f,52),darkWood);
-        Box("Mặt kênh",new Vector3(0,-.25f,17),new Vector3(11,.12f,41),water);
+        CreateWater();
         for(int x=-13;x<=13;x+=2){if(Mathf.Abs(x)<6)continue; for(int z=-5;z<39;z+=3){if(Random.value>.2f) Plant(new Vector3(x+Random.Range(-.5f,.5f),0,z+Random.Range(-1f,1f)));}}
+        BuildRiverbank();
         BuildStationInterior();
         // Old pier and a narrow plank path.
         for(int z=2;z<=12;z+=2) Box("Ván bến",new Vector3(0,-.02f,z),new Vector3(4,.2f,1.8f),wood);
@@ -172,15 +182,28 @@ public sealed class BenVangPlaytest : MonoBehaviour
         Box("Đầu lịch đỏ",new Vector3(-1.95f,2.58f,-3.625f),new Vector3(.78f,.22f,.025f),redPaint);
         for(int row=0;row<4;row++)for(int col=0;col<5;col++)Box("Ô ngày lịch",new Vector3(-2.23f+col*.14f,2.36f-row*.13f,-3.61f),new Vector3(.055f,.055f,.012f),row==2&&col==3?redPaint:wood);
         Box("Kệ treo phụ tùng",new Vector3(0,2.72f,-3.62f),new Vector3(1.1f,.09f,.28f),plankLight);
-        var wallLamp=Sphere("Đèn treo vách",new Vector3(0,2.47f,-3.35f),.13f,warm);AddLight(wallLamp,warm.color,5.4f,2.0f);
-        var deskLamp=Sphere("Đèn dầu bàn trực",new Vector3(-.10f,1.19f,-2.52f),.11f,warm);AddLight(deskLamp,warm.color,4.2f,1.25f);
+        var wallLamp=Sphere("Đèn treo vách",new Vector3(0,2.47f,-3.35f),.13f,warm);AddToggleLight(wallLamp,warm.color,5.4f,2.0f);
+        var deskLamp=Sphere("Đèn dầu bàn trực",new Vector3(-.10f,1.19f,-2.52f),.11f,warm);AddToggleLight(deskLamp,warm.color,4.2f,1.25f);
+        BuildDoor();
+        var switchPlate=Box("Công tắc đèn",new Vector3(-2.95f,1.35f,1.47f),new Vector3(.12f,.22f,.09f),enamel);
+        AddTarget("Công tắc đèn", "E · Tắt đèn", new Vector3(-2.55f,1.35f,1.05f),.85f,ActionKind.Lamp);
         AddTarget("Máy vô tuyến", "E · Bật radio", new Vector3(-1.05f,1.18f,-1.88f), .68f, ActionKind.Radio);
         AddTarget("Sổ trực", "E · Đọc sổ trực", new Vector3(-.62f,1.08f,-2.24f), .5f, ActionKind.Log);
         AddTarget("Bản đồ hành trình", "E · Xem bản đồ", new Vector3(-.02f,1.06f,-2.08f), .5f, ActionKind.Map);
     }
+    void BuildDoor(){doorHinge=new GameObject("Bản lề cửa nhà").transform;doorHinge.position=new Vector3(-1.35f,.15f,1.7f);var leaf=Box("Cửa gỗ ghép ván",doorHinge.position+new Vector3(1.0f,.95f,0),new Vector3(2,.09f,1.9f),wood);leaf.transform.SetParent(doorHinge,true);for(int i=0;i<5;i++){var plank=Box("Ván ghép cánh cửa",doorHinge.position+new Vector3(.23f+i*.38f,.95f,-.055f),new Vector3(.34f,1.76f,.045f),i%2==0?plankLight:wood);plank.transform.SetParent(doorHinge,true);}var knob=Sphere("Nắm cửa đồng",doorHinge.position+new Vector3(1.72f,.95f,-.09f),.11f,warm);knob.transform.SetParent(doorHinge,true);AddTarget("Cửa nhà", "E · Mở cửa",new Vector3(0,1f,1.45f),1.35f,ActionKind.Door);}
+    void BuildRiverbank(){for(int side=-1;side<=1;side+=2){for(int i=0;i<12;i++){float z=-3+i*3.5f;float x=side*Random.Range(6.5f,10.5f);var trunk=GameObject.CreatePrimitive(PrimitiveType.Cylinder);trunk.name="Tràm ven rạch";trunk.transform.position=new Vector3(x,Random.Range(2.5f,4f),z);trunk.transform.localScale=new Vector3(.22f,Random.Range(2.4f,4f),.22f);trunk.GetComponent<Renderer>().material=darkWood;for(int b=0;b<3;b++){var branch=Box("Cành tràm",new Vector3(x+Random.Range(-.7f,.7f),trunk.transform.position.y+Random.Range(.5f,2f),z+Random.Range(-.45f,.45f)),new Vector3(.085f,.085f,Random.Range(1.1f,1.8f)),wood);branch.transform.rotation=Quaternion.Euler(0,Random.Range(0,180),Random.Range(-36,36));}for(int r=0;r<2;r++)Plant(new Vector3(x+Random.Range(-1.3f,1.3f),0,z+Random.Range(-1f,1f)));}for(int i=0;i<12;i++){float z=-2+i*3.2f;var stone=Sphere("Đá bùn ven nước",new Vector3(side*Random.Range(5.55f,6.15f),-.12f,z),.38f,darkWood);stone.transform.localScale=new Vector3(Random.Range(.5f,1.4f),.22f,Random.Range(.5f,1.4f));}}}
+    void AddToggleLight(GameObject host,Color c,float range,float intensity){var l=host.AddComponent<Light>();l.type=LightType.Point;l.color=c;l.range=range;l.intensity=intensity;toggleLights.Add(l);}
     void Plant(Vector3 p){var g=Box("Bụi sậy",p+Vector3.up*.65f,new Vector3(.13f,1.3f,.13f),reed);g.transform.rotation=Quaternion.Euler(Random.Range(-8,8),Random.Range(0,180),Random.Range(-12,12));}
+    void CreateWater(){const int nx=48,nz=128;var mesh=new Mesh{name="Gợn nước rạch đêm"};var v=new Vector3[(nx+1)*(nz+1)];var uv=new Vector2[v.Length];var ix=new int[nx*nz*6];for(int z=0;z<=nz;z++)for(int x=0;x<=nx;x++){int i=z*(nx+1)+x;v[i]=new Vector3(-5.5f+11f*x/nx,-.24f, -3f+40f*z/nz);uv[i]=new Vector2(x/(float)nx*3,z/(float)nz*10);}int t=0;for(int z=0;z<nz;z++)for(int x=0;x<nx;x++){int a=z*(nx+1)+x;ix[t++]=a;ix[t++]=a+nx+1;ix[t++]=a+1;ix[t++]=a+1;ix[t++]=a+nx+1;ix[t++]=a+nx+2;}mesh.vertices=v;mesh.uv=uv;mesh.triangles=ix;mesh.RecalculateNormals();var go=new GameObject("Mặt nước gợn và phản chiếu trăng");go.transform.position=Vector3.zero;go.AddComponent<MeshFilter>().sharedMesh=mesh;var renderer=go.AddComponent<MeshRenderer>();renderer.sharedMaterial=water;go.AddComponent<WaterSurface>();}
+    void MakeMoonAndClouds(){var moon=Sphere("Trăng khuya",new Vector3(-10,28,58),8,cold);var m=Mat("Mặt trăng ngà",new Color(.62f,.69f,.72f),true);m.SetColor("_EmissionColor",new Color(.26f,.31f,.34f));moon.GetComponent<Renderer>().material=m;var ml=new GameObject("Quầng trăng").AddComponent<Light>();ml.type=LightType.Point;ml.color=new Color(.34f,.45f,.56f);ml.intensity=1.2f;ml.range=48;ml.transform.position=moon.transform.position;clouds=new GameObject("Mây thấp trôi qua trăng").transform;for(int i=0;i<7;i++){var c=Sphere("Dải mây mỏng",new Vector3(-15+i*5,20+Random.Range(-2f,3f),27+i*7),1,newCloudMaterial());c.transform.localScale=new Vector3(11,1.1f,3.2f);c.transform.SetParent(clouds,true);}clouds.gameObject.AddComponent<CloudDrift>();}
+    Material newCloudMaterial(){var m=Mat("Mây bạc mờ",new Color(.22f,.27f,.33f));m.SetFloat("_Mode",3);m.SetInt("_SrcBlend",(int)UnityEngine.Rendering.BlendMode.SrcAlpha);m.SetInt("_DstBlend",(int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);m.SetInt("_ZWrite",0);m.DisableKeyword("_ALPHATEST_ON");m.EnableKeyword("_ALPHABLEND_ON");m.renderQueue=3000;m.color=new Color(.24f,.30f,.37f,.36f);return m;}
+    void BuildAudio(){var go=new GameObject("Âm thanh đêm bên kênh");ambience=go.AddComponent<AudioSource>();ambience.clip=NightAmbience();ambience.loop=true;ambience.spatialBlend=0;ambience.volume=.22f;ambience.Play();effects=go.AddComponent<AudioSource>();effects.spatialBlend=0;effects.volume=.42f;doorSound=Tone("Cửa gỗ kẽo kẹt",.38f,180,.72f);switchSound=Tone("Công tắc đèn",.08f,850,.1f);staticSound=Tone("Nhiễu radio",.55f,480,.8f);}
+    AudioClip NightAmbience(){int rate=22050,n=rate*10;var data=new float[n];float p1=0,p2=0;for(int i=0;i<n;i++){float t=i/(float)rate;p1+=2*Mathf.PI*730/rate;p2+=2*Mathf.PI*917/rate;float chirp=(Mathf.Sin(p1+Mathf.Sin(t*2.1f)*2)+Mathf.Sin(p2+Mathf.Sin(t*1.7f)*2))*.5f;float ripple=Mathf.Sin(2*Mathf.PI*(72+8*Mathf.Sin(t*.8f))*t)*.22f;float fade=Mathf.Min(1,Mathf.Min(i/(rate*.1f),(n-i)/(rate*.1f)));data[i]=(chirp*.22f+ripple*.20f+Random.Range(-1f,1f)*.035f)*fade;}var clip=AudioClip.Create("Dế đêm, gió và nước vỗ bờ",n,1,rate,false);clip.SetData(data,0);return clip;}
+    AudioClip Tone(string name,float seconds,float frequency,float noise){int rate=22050,n=Mathf.CeilToInt(rate*seconds);var data=new float[n];float phase=0;for(int i=0;i<n;i++){phase+=2*Mathf.PI*frequency/rate;float envelope=Mathf.Min(1,i/(rate*.025f))*Mathf.Min(1,(n-i)/(rate*.05f));data[i]=envelope*((Mathf.Sin(phase)+.35f*Mathf.Sin(phase*1.51f))*(1-noise)+Random.Range(-1f,1f)*noise)*.13f;}var clip=AudioClip.Create(name,n,1,rate,false);clip.SetData(data,0);return clip;}
+    void PlayEffect(AudioClip clip){if(effects!=null&&clip!=null)effects.PlayOneShot(clip);}
     Transform MakeBoat(Vector3 p){var b=new GameObject("Xuồng ba lá · chuyến 17").transform;b.position=p; var hull=Box("Thân xuồng",p+new Vector3(0,.15f,0),new Vector3(1.6f,.42f,3.3f),wood);hull.transform.SetParent(b,true); var rim=Box("Mạn xuồng",p+new Vector3(0,.4f,-.2f),new Vector3(1.95f,.18f,2.5f),darkWood);rim.transform.SetParent(b,true); var seat=Box("Ghế xuồng",p+new Vector3(0,.48f,-.65f),new Vector3(1.2f,.14f,.25f),wood);seat.transform.SetParent(b,true);return b;}
-    void BuildPlayer(){var p=new GameObject("Nguyễn Thành Phúc · người chơi");playerRoot=p.transform;p.transform.position=playerStart;p.transform.rotation=Quaternion.Euler(0,180,0);lookX=180;motor=p.AddComponent<CharacterController>();motor.height=1.75f;motor.radius=.32f;motor.center=new Vector3(0,.88f,0);view=new GameObject("Camera góc nhìn thứ nhất").AddComponent<Camera>();view.transform.SetParent(p.transform);view.transform.localPosition=new Vector3(0,1.55f,0);view.fieldOfView=76;view.nearClipPlane=.03f;view.clearFlags=CameraClearFlags.SolidColor;view.backgroundColor=new Color(.018f,.034f,.038f);p.AddComponent<AudioListener>();}
+    void BuildPlayer(){var p=new GameObject("Nguyễn Thành Phúc · người chơi");playerRoot=p.transform;p.transform.position=playerStart;p.transform.rotation=Quaternion.Euler(0,180,0);lookX=180;motor=p.AddComponent<CharacterController>();motor.height=1.75f;motor.radius=.32f;motor.center=new Vector3(0,.88f,0);view=new GameObject("Camera góc nhìn thứ nhất").AddComponent<Camera>();view.transform.SetParent(p.transform);view.transform.localPosition=new Vector3(0,1.55f,0);view.fieldOfView=76;view.nearClipPlane=.03f;view.clearFlags=CameraClearFlags.Skybox;p.AddComponent<AudioListener>();}
     GameObject Box(string n,Vector3 p,Vector3 s,Material m){var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=n;g.transform.position=p;g.transform.localScale=s;g.GetComponent<Renderer>().material=m;return g;}
     GameObject Sphere(string n,Vector3 p,float s,Material m){var g=GameObject.CreatePrimitive(PrimitiveType.Sphere);g.name=n;g.transform.position=p;g.transform.localScale=Vector3.one*s;g.GetComponent<Renderer>().material=m;return g;}
     GameObject Capsule(string n,Vector3 p,Material m){var g=GameObject.CreatePrimitive(PrimitiveType.Capsule);g.name=n;g.transform.position=p;g.GetComponent<Renderer>().material=m;return g;}
@@ -194,6 +217,7 @@ public sealed class BenVangPlaytest : MonoBehaviour
         if(mouse.leftButton.wasPressedThisFrame&&!cursorLocked){cursorLocked=true;ignoreFirstMouseDelta=true;lookX=playerRoot.eulerAngles.y;Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}
         if(cursorLocked){if(ignoreFirstMouseDelta)ignoreFirstMouseDelta=false;else{lookX+=mouse.delta.ReadValue().x*.10f;lookY=Mathf.Clamp(lookY-mouse.delta.ReadValue().y*.10f,-82,82);}playerRoot.rotation=Quaternion.Euler(0,lookX,0);view.transform.localRotation=Quaternion.Euler(lookY,0,0);}
         if(kb.tabKey.wasPressedThisFrame)journal=!journal;
+        if(kb.fKey.wasPressedThisFrame){SetLights(!lightsOn);}
         if(ended){if(kb.rKey.wasPressedThisFrame)UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);return;}
         prompt="";PlaytestObject found=null;float best=99;
         foreach(var t in targets){if(!t||!t.gameObject.activeInHierarchy)continue;float d=Vector3.Distance(view.transform.position,t.transform.position);if(d<best&&d<3.1f&&Vector3.Angle(view.transform.forward,t.transform.position-view.transform.position)<38){best=d;found=t;}}
@@ -207,7 +231,7 @@ public sealed class BenVangPlaytest : MonoBehaviour
     void Interact(ActionKind a)
     {
         switch(a){
-            case ActionKind.Radio: if(!radioHeard){radioHeard=true;objective="Tìm danh sách chuyến đò số 17 ở bến cũ.";Notice("RADIO · 23:47\n“Bến ơi… còn ai trực không? Chuyến đò về Mộc Hóa còn chạy không?”",7);}else Notice("Radio chỉ còn tiếng rè và nhịp nhiễu lặp lại.",3);break;
+            case ActionKind.Radio:PlayEffect(staticSound); if(!radioHeard){radioHeard=true;objective="Tìm danh sách chuyến đò số 17 ở bến cũ.";Notice("RADIO · 23:47\n“Bến ơi… còn ai trực không? Chuyến đò về Mộc Hóa còn chạy không?”",7);}else Notice("Radio chỉ còn tiếng rè và nhịp nhiễu lặp lại.",3);break;
             case ActionKind.Log:Notice("SỔ TRỰC · 23:47\nMực nước đang lên. Ghi nhận tín hiệu lạ rồi kiểm tra bến.",5);break;
             case ActionKind.Map:Notice("BẢN ĐỒ RẠCH TRÀM\nMột nét mực chì đi qua bến phụ, nhưng bị gạch khỏi bản đồ.",5);break;
             case ActionKind.Manifest:if(!manifestFound){manifestFound=true;objective="Hỏi Bà Sáu về chuyến đò mất tích năm 1988.";Notice("CHUYẾN SỐ 17 · 1988\nTám hành khách. Không có tên người chèo đò.\nỞ mép giấy: “Hành khách số 9 — chưa cập bến.”",7);}else Notice("Danh sách đã ghi vào sổ tay.",3);break;
@@ -215,8 +239,12 @@ public sealed class BenVangPlaytest : MonoBehaviour
             case ActionKind.Boat:if(!radioHeard||!manifestFound||!baSauHeard){Notice("Còn việc chưa xong ở bến. Hãy theo mục tiêu trong sổ tay.",3);break;}boatStarted=true;objective="Theo luồng nước đến bến cuối. Đừng rời xuồng.";Notice("Xuồng rời bến. Đèn dầu phía sau nhỏ dần.",4);break;
             case ActionKind.Token:childTokenFound=true;Notice("CHIẾC DÉP NHỎ\nMột mảnh ký ức: bàn tay ai đó nắm chặt cổ tay Phúc trên chuyến đò năm ấy.",6);break;
             case ActionKind.Ending:ended=true;cursorLocked=false;Cursor.lockState=CursorLockMode.None;Cursor.visible=true;Notice("BẾN CUỐI\n1 · Rời bến, mang theo câu hỏi\n2 · Bước lên chuyến đò\n3 · Ở lại trực\n"+(childTokenFound?"Bạn đã tìm thấy vật chứng tuổi thơ.":"Có một vật chứng tuổi thơ vẫn còn thất lạc."),99);break;
+            case ActionKind.Door:doorOpen=!doorOpen;StopCoroutine("AnimateDoor");StartCoroutine(AnimateDoor());PlayEffect(doorSound);break;
+            case ActionKind.Lamp:SetLights(!lightsOn);break;
         }
     }
+    void SetLights(bool on){lightsOn=on;foreach(var l in toggleLights)if(l)l.enabled=on;PlayEffect(switchSound);if(targets!=null)foreach(var t in targets)if(t&&t.action==ActionKind.Lamp)t.prompt=on?"E · Tắt đèn":"E · Bật đèn";Notice(on?"Đèn dầu được thắp sáng.":"Đèn trong nhà đã tắt.",2.3f);}
+    System.Collections.IEnumerator AnimateDoor(){if(doorHinge==null)yield break;Quaternion from=doorHinge.localRotation,to=Quaternion.Euler(0,doorOpen?-105:0,0);float t=0;while(t<1){t+=Time.deltaTime*1.7f;doorHinge.localRotation=Quaternion.Slerp(from,to,Mathf.SmoothStep(0,1,t));yield return null;}}
     void Notice(string s,float seconds){message=s;messageUntil=Time.time+seconds;}
     void DrawPanel(Rect r,Color color){var previous=GUI.color;GUI.color=color;GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=previous;}
     void OnGUI()
@@ -230,7 +258,7 @@ public sealed class BenVangPlaytest : MonoBehaviour
         GUI.Label(new Rect(40,87,400,42),objective);
         DrawPanel(new Rect(20,uiHeight-56,Mathf.Min(780,uiWidth-40),38),new Color(.018f,.028f,.028f,.78f));
         GUI.skin.label.fontSize=14;
-        GUI.Label(new Rect(34,uiHeight-52,Mathf.Min(740,uiWidth-60),30),"WASD Di chuyển   ·   Shift Chạy   ·   E Tương tác   ·   Tab Sổ tay   ·   Esc Thả chuột");
+        GUI.Label(new Rect(34,uiHeight-52,Mathf.Min(740,uiWidth-60),30),"WASD Di chuyển   ·   Shift Chạy   ·   E Tương tác / cửa   ·   F Đèn   ·   Tab Sổ tay   ·   Esc Thả chuột");
         if(!cursorLocked&&!ended&&!journal){DrawPanel(new Rect(uiWidth*.5f-160,uiHeight*.56f,320,42),new Color(.018f,.028f,.028f,.78f));GUI.skin.label.alignment=TextAnchor.MiddleCenter;GUI.Label(new Rect(uiWidth*.5f-150,uiHeight*.56f+3,300,34),"Nhấn chuột trái để bắt đầu");GUI.skin.label.alignment=TextAnchor.UpperLeft;}
         if(cursorLocked&&!ended&&!journal){DrawPanel(new Rect(uiWidth*.5f-2,uiHeight*.5f-2,4,4),new Color(.92f,.76f,.51f,.9f));}
         if(prompt!=""&&!journal&&!ended){var r=new Rect(uiWidth*.5f-155,uiHeight*.67f,310,42);DrawPanel(r,new Color(.018f,.028f,.028f,.9f));GUI.skin.label.alignment=TextAnchor.MiddleCenter;GUI.Label(new Rect(r.x+8,r.y+3,r.width-16,r.height-6),"<color=#e3bb7a>"+prompt+"</color>");GUI.skin.label.alignment=TextAnchor.UpperLeft;}
@@ -240,6 +268,17 @@ public sealed class BenVangPlaytest : MonoBehaviour
         GUI.skin.label.alignment=TextAnchor.UpperLeft;GUI.color=Color.white;
     }
     void EndText(string s){message=s+"\n\nNhấn R để chơi lại.";}
-    public enum ActionKind{Radio,Log,Map,Manifest,Witness,Boat,Token,Ending}
+public enum ActionKind{Radio,Log,Map,Manifest,Witness,Boat,Token,Ending,Door,Lamp}
 }
 public sealed class PlaytestObject:MonoBehaviour{public BenVangPlaytest.ActionKind action;public string prompt;}
+
+public sealed class WaterSurface:MonoBehaviour
+{
+    Mesh mesh;Vector3[] baseVertices,vertices;
+    void Start(){mesh=GetComponent<MeshFilter>().mesh;baseVertices=mesh.vertices;vertices=new Vector3[baseVertices.Length];}
+    void Update(){if(mesh==null||baseVertices==null)return;float t=Time.time;for(int i=0;i<vertices.Length;i++){var p=baseVertices[i];p.y=baseVertices[i].y+Mathf.Sin(baseVertices[i].x*1.5f+t*1.15f)*.025f+Mathf.Sin(baseVertices[i].z*.8f-t*.72f)*.018f+Mathf.Sin((baseVertices[i].x+baseVertices[i].z)*.42f+t*.55f)*.016f;vertices[i]=p;}mesh.vertices=vertices;mesh.RecalculateNormals();}
+}
+public sealed class CloudDrift:MonoBehaviour
+{
+    Vector3 start;void Start(){start=transform.position;}void Update(){transform.position=start+new Vector3(Mathf.Sin(Time.time*.018f)*2f,Mathf.Sin(Time.time*.025f)*.12f,0);}
+}
