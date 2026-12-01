@@ -6,6 +6,7 @@ Game kinh dị tâm lý góc nhìn thứ nhất phát triển bằng Unity 6 (`6
 
 - GDD/TDD: [`Docs/Ben_Vang_GDD_Technical_Design_v0.1.docx`](Docs/Ben_Vang_GDD_Technical_Design_v0.1.docx)
 - Hướng dẫn nhân vật Phúc và tự tạo nhân vật tiếp theo: [`Docs/TAO_NHAN_VAT_VA_LAM_TIEP_VI.md`](Docs/TAO_NHAN_VAT_VA_LAM_TIEP_VI.md)
+- Thiết kế 3D và UI hồ sơ cho các nhân vật theo GDD: [`Docs/THIET_KE_NHAN_VAT_3D_VA_UI.md`](Docs/THIET_KE_NHAN_VAT_3D_VA_UI.md)
 - Điểm khởi tạo màn chơi: [`WhisperingHollow/Assets/Scripts/BenVangPlaytest.cs`](WhisperingHollow/Assets/Scripts/BenVangPlaytest.cs)
 - Scene chính: `WhisperingHollow/Assets/Scenes/BenVang_Playtest.unity`
 
